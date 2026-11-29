@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartCampusRoomFinder</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <header class="top-nav">
+        <div class="nav-inner">
+            <div class="brand">
+                <h1>SmartCampusRoomFinder</h1>
+                <p>Instant Free Classroom & Lab Booking</p>
+            </div>
+            <div class="nav-tabs">
+                <button class="tab-btn active" onclick="switchTab('student')">Student Portal</button>
+                <button class="tab-btn" onclick="switchTab('admin')">Admin Panel</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="wrapper">
+        <!-- STUDENT PORTAL -->
+        <div id="studentView">
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Live Campus Room Availability</h2>
+                    <span class="pill">Live Status</span>
+                </div>
+                <div id="roomGrid" class="room-grid"></div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Book a Free Room</h2>
+                    <span class="rule-note">Rule: Book within 10 mins before class</span>
+                </div>
+                <form id="roomForm">
+                    <div class="form-row">
+                        <div class="field">
+                            <label>Student / CR Name</label>
+                            <input type="text" id="student_name" name="student_name" placeholder="Enter full name">
+                        </div>
+                        <div class="field">
+                            <label>Email Address</label>
+                            <input type="email" id="email" name="email" placeholder="Enter email for confirmation">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="field">
+                            <label>Select Free Room / Lab</label>
+                            <select id="room_name" name="room_name">
+                                <option value="">-- Choose Room --</option>
+                                <option value="Room 301 (CSE Lab)">Room 301 (CSE Lab)</option>
+                                <option value="Room 405 (Seminar Hall)">Room 405 (Seminar Hall)</option>
+                                <option value="Room 202 (Smart Classroom)">Room 202 (Smart Classroom)</option>
+                                <option value="Room 501 (AI & IoT Lab)">Room 501 (AI & IoT Lab)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Class Start Time (Max 10 mins ahead)</label>
+                            <input type="time" id="class_time" name="class_time">
+                        </div>
+                    </div>
+
+                    <button type="submit" id="bookBtn">Submit Booking Request</button>
+                </form>
+                <div id="statusMsg"></div>
+            </section>
+        </div>
+
+        <!-- ADMIN PANEL -->
+        <div id="adminView" style="display: none;">
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Admin Verification & Control</h2>
+                    <span class="pill">Approve / Cancel No-Show</span>
+                </div>
+                <div class="table-box">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Student / CR</th>
+                                <th>Room / Lab</th>
+                                <th>Class Time</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminTable"></tbody>
+                    </table>
+                </div>
+                <div id="adminMsg"></div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        function switchTab(tab) {
+            $(".tab-btn").removeClass("active");
+            if (tab === "student") {
+                $("#studentView").show();
+                $("#adminView").hide();
+                $(".tab-btn:eq(0)").addClass("active");
+            } else {
+                $("#studentView").hide();
+                $("#adminView").show();
+                $(".tab-btn:eq(1)").addClass("active");
+            }
+            loadAllData();
+        }
+
+        function loadAllData() {
+            $.get("fetch.php?type=rooms", function(data) {
+                $("#roomGrid").html(data);
+            });
+            $.get("fetch.php?type=admin", function(data) {
+                $("#adminTable").html(data);
+            });
+        }
+
+        function adminAction(id, action) {
+            $("#adminMsg").html("<div class='msg-info'>Updating status & sending email...</div>");
+            $.post("admin_action.php", { id: id, action: action }, function(res) {
+                $("#adminMsg").html(res);
+                loadAllData();
+            });
+        }
+
+        $(document).ready(function() {
+            loadAllData();
+
+            $("#roomForm").on("submit", function(e) {
+                e.preventDefault();
+                let name = $("#student_name").val().trim();
+                let email = $("#email").val().trim();
+                let room = $("#room_name").val();
+                let time = $("#class_time").val();
+
+                if (name === "" || email === "" || room === "" || time === "") {
+                    $("#statusMsg").html("<div class='msg-error'>Please fill in all fields!</div>");
+                    return;
+                }
+
+                $("#bookBtn").text("Checking 10-Min Rule...").prop("disabled", true);
+
+                $.ajax({
+                    url: "submit.php",
+                    type: "POST",
+                    data: $(this).serialize(),
+                    success: function(response) {
+                        $("#statusMsg").html(response);
+                        if (response.includes("msg-success")) {
+                            $("#roomForm")[0].reset();
+                        }
+                        $("#bookBtn").text("Submit Booking Request").prop("disabled", false);
+                        loadAllData();
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
